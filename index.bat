@@ -61,6 +61,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "try{[Net.ServicePointMan
 if errorlevel 1 ( echo Download failed: BV_PANSEO.pyw - check internet connection and the GitHub address. & pause & exit /b 1 )
 powershell -NoProfile -ExecutionPolicy Bypass -Command "try{[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri '%BASE%/BV_PANSEO.ico' -OutFile '%D%\BV_PANSEO.ico.dl'; Move-Item -Force '%D%\BV_PANSEO.ico.dl' '%D%\BV_PANSEO.ico'}catch{exit 1}"
 if errorlevel 1 ( echo Download failed: BV_PANSEO.ico - check internet connection and the GitHub address. & pause & exit /b 1 )
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try{[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri '%BASE%/BV_PANSEO_manual.pdf' -OutFile '%D%\BV_PANSEO_manual.pdf.dl'; Move-Item -Force '%D%\BV_PANSEO_manual.pdf.dl' '%D%\BV_PANSEO_manual.pdf'}catch{exit 1}" >nul 2>nul
 if not exist "%D%\BV_PANSEO.pyw" ( echo Failed to create BV_PANSEO.pyw & pause & exit /b 1 )
 if /i not "%~dp0"=="%D%\" copy /y "%~f0" "%D%\BV_PANSEO_setup.bat" >nul
 
@@ -85,6 +86,7 @@ echo [4/4] Registering in Windows...
 for /f "delims=" %%i in ('%PY% -c "import sys,os;print(os.path.join(os.path.dirname(sys.executable),'pythonw.exe'))"') do set "PYWEXE=%%i"
 set "PSC=$s=New-Object -ComObject WScript.Shell; $d=[Environment]::GetFolderPath('Desktop'); foreach($p in @($env:SM,(Join-Path $d 'BV_PANSEO.lnk'))){ $l=$s.CreateShortcut($p); $l.TargetPath=$env:PYWEXE; $l.Arguments='\"'+$env:D+'\BV_PANSEO.pyw\"'; $l.WorkingDirectory=$env:D; $l.IconLocation=$env:D+'\BV_PANSEO.ico'; $l.Description='BV_PANSEO'; $l.Save() }"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "%PSC%"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$m=Join-Path $env:D 'BV_PANSEO_manual.pdf'; if(Test-Path $m){ $n='BV_PANSEO '+(-join [char[]](0xC0AC,0xC6A9,0xC124,0xBA85,0xC11C)); $s=New-Object -ComObject WScript.Shell; $l=$s.CreateShortcut((Join-Path (Split-Path $env:SM) ($n+'.lnk'))); $l.TargetPath=$m; $l.IconLocation=$env:D+'\BV_PANSEO.ico'; $l.Save() }"
 reg add "%REG%" /v DisplayName /d "BV_PANSEO" /f >nul
 reg add "%REG%" /v DisplayIcon /d "%D%\BV_PANSEO.ico" /f >nul
 reg add "%REG%" /v Publisher /d "BV_korea" /f >nul
