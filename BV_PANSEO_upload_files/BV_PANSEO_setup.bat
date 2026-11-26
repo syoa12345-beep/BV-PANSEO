@@ -105,6 +105,7 @@ taskkill /f /im pythonw.exe >nul 2>nul
 del /q "%SM%" >nul 2>nul
 for /f "delims=" %%i in ('powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"') do del /q "%%i\BV_PANSEO.lnk" >nul 2>nul
 reg delete "%REG%" /f >nul 2>nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$n='BV_PANSEO '+(-join [char[]](0xC0AC,0xC6A9,0xC124,0xBA85,0xC11C)); Remove-Item -ErrorAction SilentlyContinue -LiteralPath (Join-Path (Split-Path $env:SM) ($n+'.lnk'))" >nul 2>nul
 start "" /min cmd /c "ping -n 3 127.0.0.1 >nul & rmdir /s /q "%D%""
 exit /b 0
 
