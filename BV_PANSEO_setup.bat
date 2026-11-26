@@ -26,8 +26,9 @@ echo ============================================================
 
 :: ---- 1) Find Python ----
 set "PY="
-where py >nul 2>nul && set "PY=py -3"
-if not defined PY ( where python >nul 2>nul && set "PY=python" )
+:: Check that Python really RUNS (Windows has an empty "python" Store shortcut that exists but does nothing)
+py -3 -c "import sys" >nul 2>nul && set "PY=py -3"
+if not defined PY ( python -c "import sys" >nul 2>nul && set "PY=python" )
 if defined PY goto :havepy
 
 echo [1/4] Python not found. Installing Python automatically...
@@ -40,8 +41,17 @@ if errorlevel 1 (
 )
 set "PATH=%LocalAppData%\Programs\Python\Python312;%LocalAppData%\Programs\Python\Python312\Scripts;%PATH%"
 set "PY=python"
+python -c "import sys" >nul 2>nul
+if errorlevel 1 (
+  echo.
+  echo Python was installed but cannot be started yet. Close this window and run this file again.
+  echo If it still fails, install Python from https://www.python.org/downloads/ and CHECK "Add python.exe to PATH".
+  pause & exit /b 1
+)
 
 :havepy
+echo Using Python:
+%PY% --version
 :: ---- 2) Create program folder and files ----
 echo [2/4] Installing BV_PANSEO to %D% ...
 echo Closing the running BV_PANSEO (if any) ...
@@ -62,6 +72,7 @@ echo [3/4] Installing required packages (first time only, 1-3 min)...
 if errorlevel 1 (
   echo.
   echo Package install failed. Check your internet connection and run again.
+  echo If it keeps failing, take a screenshot of this window and send it. (Python used: %PY%)
   pause & exit /b 1
 )
 %PY% -m pip install pyaudiowpatch imageio-ffmpeg
