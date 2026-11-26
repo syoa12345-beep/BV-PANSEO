@@ -808,11 +808,11 @@ class Countdown(QWidget):  # 큰 숫자 3-2-1 카운트다운 (녹화 시작 / �
 class Selector(QWidget):  # 모니터 하나를 덮는 선택 화면 (모니터마다 하나씩 띄움)
     picked = Signal(object, object)  # (QScreen, QRect)
 
-    def __init__(self, screen):
+    def __init__(self, screen, geo=None):  # geo: 모니터 여러 개를 한꺼번에 덮을 때의 전체 영역 (이때 scr=None 으로 알림)
         super().__init__()
-        self.scr = screen
+        self.scr = screen if geo is None else None
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
-        g = screen.geometry()  # 1px 작게: 전체화면으로 인식돼 검게 나오는 것 방지
+        g = geo if geo is not None else screen.geometry()  # 1px 작게: 전체화면으로 인식돼 검게 나오는 것 방지
         self.setGeometry(g.x(), g.y(), g.width() - 1, g.height() - 1)
         self.setWindowOpacity(0.4); self.setCursor(Qt.CrossCursor); self.setMouseTracking(True)
         self.a = self.r = self.hov = self.finder = None
@@ -843,6 +843,13 @@ class Selector(QWidget):  # 모니터 하나를 덮는 선택 화면 (모니터�
         else: self.picked.emit(self.scr, None)
     def keyPressEvent(self, e):
         if e.key() == Qt.Key_Escape: self.picked.emit(self.scr, None)
+
+
+class VScreen:  # 모니터 여러 개를 하나로 합친 가상 화면 (캡처 편집 화면이 모니터 사이를 넘나들 수 있게 QScreen 처럼 geometry·배율만 알려 줌)
+    def __init__(self, geo, mon):
+        self._g, self._m = QRect(geo), mon; self._d = mon["width"] / max(1, geo.width())
+    def geometry(self): return QRect(self._g)
+    def devicePixelRatio(self): return self._d
 
 
 class PointerFx(QWidget):  # 실시간 마우스 포인트 표시: 화면에도, 녹화에도 나옴 (클릭은 통과)
@@ -913,8 +920,26 @@ class ClickFlash(QWidget):  # 마우스를 누르면 그 자리에서 번쩍번�
             p.setPen(QPen(QColor(r, g, b, 230), 5)); p.setBrush(QColor(r, g, b, 90)); p.drawEllipse(QPointF(self.width() / 2, self.height() / 2), self.rad, self.rad)
 
 
+def fit_ratio(r0, k, d, bounds, ratio):  # 비율(가로/세로)을 고정한 채 핸들을 끌었을 때의 영역: 끄는 쪽의 반대편 모서리를 붙잡아 두고 비율대로 늘이고 줄임 (모니터 밖으로는 안 나감)
+    dx, dy = d
+    wide = k in ("l", "r", "tl", "tr", "bl", "br")  # 가로 핸들·모서리는 가로를 기준으로, 위아래 핸들은 세로를 기준으로 계산
+    right = "l" in k; bottom = "t" in k  # 왼쪽·위쪽 핸들이면 오른쪽·아래쪽 모서리가 고정
+    w0, h0 = r0.width(), r0.height()
+    if wide: w = w0 + (-dx if right else dx); h = w / ratio
+    else: h = h0 + (-dy if bottom else dy); w = h * ratio
+    aw = (r0.right() + 1 - bounds.left()) if right else (bounds.right() + 1 - r0.left())
+    ah = (r0.bottom() + 1 - bounds.top()) if bottom else (bounds.bottom() + 1 - r0.top())
+    w = max(60.0, w); h = w / ratio
+    if w > aw: w = float(aw); h = w / ratio
+    if h > ah: h = float(ah); w = h * ratio
+    w, h = max(30, int(round(w))), max(30, int(round(h)))
+    x = r0.right() + 1 - w if right else r0.left(); y = r0.bottom() + 1 - h if bottom else r0.top()
+    return QRect(x, y, w, h)
+
+
 class Frame(QWidget):  # 녹화 영역 테두리: 영역 바깥 띠에만 존재(영상에 안 찍힘), 핸들을 끌어 크기 조정 / 띠를 끌어 이동
     M, H = 12, 9  # 띠 두께 / 핸들 크기
+    free_move = False  # 전체 모니터 모드면 영역을 끌어 다른 모니터로 옮길 수 있음 (Palette.set_sysmon 이 켜고 끔)
 
     def __init__(self):
         super().__init__()
@@ -946,14 +971,19 @@ class Frame(QWidget):  # 녹화 영역 테두리: 영역 바깥 띠에만 존재
         l, r, t, b, cx, cy = o, w - o, o, h - o, w // 2, h // 2
         return {"tl": (l, t), "t": (cx, t), "tr": (r, t), "r": (r, cy), "br": (r, b), "b": (cx, b), "bl": (l, b), "l": (l, cy)}
 
-    def paintEvent(self, _):
-        p = QPainter(self); o = self.M // 2
-        scr = QApplication.screenAt(self.rect_now().center())
-        if scr is not None: p.setClipRect(scr.geometry().translated(-self.geometry().topLeft()))  # 영역이 모니터 끝에 닿아도 테두리가 옆 모니터로 넘어가 보이지 않게
-        p.setPen(QPen(QColor("#a855f7"), 2, Qt.DashLine)); p.drawRect(QRect(o, o, self.width() - 2 * o, self.height() - 2 * o))
+    def paintEvent(self, _):  # 캡처 영역과 같은 모양: 보라 실선 + 흰 동그라미 (모니터 끝에 닿아도 선이 화면 밖으로 나가지 않고 화면 안쪽에 그려짐)
+        p = QPainter(self); p.setRenderHint(QPainter.Antialiasing); o = self.M // 2
+        if self.is_full(): return  # 모니터 전체를 잡았을 땐 화면 가장자리에 걸친 선·점이 줄처럼 보이므로 그리지 않음 (캡처와 같음)
+        scr = QApplication.screenAt(self.rect_now().center()); B = scr.geometry() if scr is not None else None
+        if self.free_move:
+            for q in QApplication.screens(): B = q.geometry() if B is None else B.united(q.geometry())
+        bl = B.translated(-self.geometry().topLeft()) if B is not None else self.rect()
+        l, t = max(o, bl.left() + 1), max(o, bl.top() + 1)
+        r, b = min(self.width() - o, bl.right() - 1), min(self.height() - o, bl.bottom() - 1)
+        p.setBrush(Qt.NoBrush); p.setPen(QPen(QColor("#a463f2"), 2)); p.drawRect(QRect(l, t, max(1, r - l), max(1, b - t)))
         if self.locked: return
-        p.setPen(QPen(QColor("white"), 1)); p.setBrush(QColor("#a855f7")); H = self.H
-        for x, y in self.handles().values(): p.drawEllipse(QPoint(x, y), H // 2 + 1, H // 2 + 1)
+        p.setPen(QPen(QColor("#a463f2"), 2)); p.setBrush(QColor("white"))  # 캡처와 같이 흰 동그라미에 보라 테두리
+        for x, y in self.handles().values(): p.drawEllipse(QPointF(min(max(x, bl.left() + 5), bl.right() - 5), min(max(y, bl.top() + 5), bl.bottom() - 5)), 4.5, 4.5)
 
     def hit(self, pos):
         for k, (x, y) in self.handles().items():
@@ -962,6 +992,8 @@ class Frame(QWidget):  # 녹화 영역 테두리: 영역 바깥 띠에만 존재
 
     def is_full(self):  # 녹화 영역이 그 모니터 전체인지 (이때는 마우스로 크기·위치를 못 바꾸게 고정)
         scr = QApplication.screenAt(self.rect_now().center())
+        if scr is not None and self.free_move:  # 여러 모니터에 걸칠 수 있을 땐 '딱 그 모니터 하나만큼'일 때만 고정
+            g = scr.geometry(); r = self.rect_now(); return abs(r.x() - g.x()) <= 2 and abs(r.y() - g.y()) <= 2 and abs(r.width() - g.width()) <= 2 and abs(r.height() - g.height()) <= 2
         return scr is not None and self.rect_now().contains(scr.geometry().adjusted(0, 0, -1, -1))
     def mousePressEvent(self, e):
         if self.locked or self.is_full(): return
@@ -974,6 +1006,8 @@ class Frame(QWidget):  # 녹화 영역 테두리: 영역 바깥 띠에만 존재
                                              "t": Qt.SizeVerCursor, "b": Qt.SizeVerCursor, "l": Qt.SizeHorCursor, "r": Qt.SizeHorCursor}.get(k, Qt.SizeAllCursor)); return
         k, g0, r0 = self.drag; d = e.globalPosition().toPoint() - g0; r = QRect(r0)
         scr = (QApplication.screenAt(r0.center()) or QApplication.primaryScreen()).geometry()
+        if self.free_move:  # 전체 모니터: 모든 모니터를 합친 화면 안에서 옮기고 크기를 바꿈 (여러 모니터에 걸쳐도 됨)
+            for q in QApplication.screens(): scr = scr.united(q.geometry())
         if k == "move":
             r.translate(d); r.moveLeft(max(scr.left(), min(r.left(), scr.right() - r.width() + 1))); r.moveTop(max(scr.top(), min(r.top(), scr.bottom() - r.height() + 1)))
         else:
@@ -981,6 +1015,8 @@ class Frame(QWidget):  # 녹화 영역 테두리: 영역 바깥 띠에만 존재
             if "r" in k: r.setRight(max(min(r0.right() + d.x(), scr.right()), r0.left() + 40))
             if "t" in k: r.setTop(min(max(r0.top() + d.y(), scr.top()), r0.bottom() - 40))
             if "b" in k: r.setBottom(max(min(r0.bottom() + d.y(), scr.bottom()), r0.top() + 40))
+            sb = self.sizebar  # [비율]로 비율을 고정했으면 끄는 대로 그 비율을 유지하며 커지고 작아짐
+            if sb is not None and sb.lock.isChecked(): r = fit_ratio(r0, k, (d.x(), d.y()), scr, sb.ratio)
         self.set_rect(r)
         if self.changed: self.changed(r)
     def mouseReleaseEvent(self, e): self.drag = None
@@ -1153,8 +1189,14 @@ class Overlay(QWidget):  # 모니터 하나를 덮는 판서 화면
             if h == "close":
                 if self.b.on_board_close: self.b.on_board_close()
                 return
-            if isinstance(h, tuple) and h[0] == "col": self.bg = self.BCOLS[h[1]]; self.update(); return  # 보드 색 바꾸기
-            if h is not None: self.bd = (h, QRect(self.bgrect), e.position()); return  # 화이트보드 창 이동·크기 조절
+            if isinstance(h, tuple) and h[0] == "col":  # 보드 색 바꾸기
+                if self.b.wg is not None: self.b.sync_wb(self.b.wg, self.BCOLS[h[1]])
+                else: self.bg = self.BCOLS[h[1]]; self.update()
+                return
+            if h is not None:  # 화이트보드 창 이동·크기 조절 (전체 모니터면 화면 좌표로 계산)
+                if self.b.wg is not None: self.bd = (h, QRect(self.b.wg), self.mapToGlobal(e.position().toPoint()))
+                else: self.bd = (h, QRect(self.bgrect), e.position())
+                return
         if e.button() == Qt.RightButton:  # 우클릭 = 마우스 모드로 복귀
             if self.b.on_exit: self.b.on_exit()
             return
@@ -1201,6 +1243,18 @@ class Overlay(QWidget):  # 모니터 하나를 덮는 판서 화면
         if (rt and t) or (l and b): return Qt.SizeBDiagCursor
         return Qt.SizeHorCursor if (l or rt) else Qt.SizeVerCursor
     def bdrag(self, pos):
+        if self.b.wg is not None:  # 전체 모니터: 모든 모니터를 합친 화면 안에서 옮기고 크기 조절
+            mode, r0, p0 = self.bd; gp = self.mapToGlobal(pos.toPoint()); dx, dy = gp.x() - p0.x(), gp.y() - p0.y()
+            U = self.b.union_geo(); R = QRect(r0); UL, UT, UR, UB = U.x(), U.y(), U.x() + U.width(), U.y() + U.height()
+            if mode == "move":
+                R.translate(dx, dy); R.moveLeft(max(UL, min(UR - R.width(), R.left()))); R.moveTop(max(UT, min(UB - R.height(), R.top())))
+            else:
+                l, t, rt, b = mode
+                if l: R.setLeft(max(UL, min(r0.right() - self.MINW, r0.left() + dx)))
+                if rt: R.setRight(min(UR, max(r0.left() + self.MINW, r0.right() + dx)))
+                if t: R.setTop(max(UT, min(r0.bottom() - self.MINH, r0.top() + dy)))
+                if b: R.setBottom(min(UB, max(r0.top() + self.MINH, r0.bottom() + dy)))
+            self.b.sync_wb(R, self.bg); return
         mode, r0, p0 = self.bd; d = pos - p0; dx, dy = int(d.x()), int(d.y()); R = QRect(r0); W, H = self.width(), self.height()
         if mode == "move":
             R.translate(dx, dy); R.moveLeft(max(0, min(W - R.width(), R.left()))); R.moveTop(max(0, min(H - R.height(), R.top())))
@@ -1257,6 +1311,7 @@ class Board:  # 모든 모니터의 판서 화면을 함께 관리
         self.on_board_close = None
         self.spot_r, self.spot_a = 100, 170  # 스포트라이트 반지름 / 어둡기(0~255)
         self.scope, self.sys_scope, self.is_open = None, None, False  # None=전체 모니터, 숫자=그 모니터만 (sys_scope가 우선)
+        self.wg, self.last_wg = None, None  # 전체 모니터에서 모니터 경계 없이 이어지는 화이트보드: 화면 좌표 영역 / 지난번 영역
 
     def open(self):
         if not self.ovs: self.ovs = [Overlay(s, self) for s in QApplication.screens()]
@@ -1278,6 +1333,23 @@ class Board:  # 모든 모니터의 판서 화면을 함께 관리
         for o in self.ovs:
             if o.geometry().contains(pt): return o
         return self.ovs[0] if self.ovs else None
+
+    def wb_mark(self):  # 화이트보드를 열 때 지금까지 쓴 글씨를 기억해 둠 (닫을 때 그 뒤에 쓴 것만 지우려고)
+        self.wb_snap = ([(o, list(o.items)) for o in self.ovs], len(self.hist))
+    def wb_restore(self):  # 화이트보드를 닫으면 그 위에 쓴 글씨도 함께 지움 (열기 전에 쓴 것은 그대로)
+        snap = getattr(self, "wb_snap", None); self.wb_snap = None
+        if not snap: return
+        for o, items in snap[0]: o.items = items; o.cur = None; o.update()
+        del self.hist[snap[1]:]; self.redo_stack.clear()
+    def wb_global(self):  # 전체 모니터를 쓰는 중인가 (화이트보드가 모니터 경계 없이 이어짐)
+        return self.sys_scope is None and self.scope is None and len(self.ovs) > 1
+    def union_geo(self):
+        U = self.ovs[0].geometry()
+        for o in self.ovs[1:]: U = U.united(o.geometry())
+        return U
+    def sync_wb(self, R, color):  # 화이트보드 영역(화면 좌표)을 모든 모니터의 판서 화면에 맞춰 줌 (걸친 부분은 양쪽이 각자 그림)
+        self.wg = QRect(R)
+        for o in self.ovs: o.bg = color; o.bgrect = R.translated(-o.geometry().topLeft()); o.update()
 
     def set_bg(self, pt, bg):  # 그 모니터만 배경 지정
         o = self.overlay_at(pt)
@@ -1640,7 +1712,15 @@ class ToolBar(BarBase):  # 연필 버튼으로 펼쳐지는 판서 도구 (Bandi
             self.board_btn.setStyleSheet("background:#3b82f6" if bg else ""); self.front()
         o = self.b.overlay_at(self.geometry().center())
         if o is None: return
-        if o.bg: self.close_board(); return  # 이미 떠 있으면 걷어냄
+        if any(ov.bg for ov in self.b.ovs): self.close_board(); return  # 이미 떠 있으면 걷어냄
+        self.b.wb_mark()
+        if self.b.wb_global():  # 전체 모니터: 모니터 경계 없이 이어지는 하나의 화이트보드 (끌어서 여러 모니터에 걸칠 수 있음)
+            g = o.geometry()
+            if self.b.last_wg is not None: R = QRect(self.b.last_wg)
+            else: w, h = int(g.width() * 0.7), int(g.height() * 0.7); R = QRect(g.x() + (g.width() - w) // 2, g.y() + (g.height() - h) // 2, w, h)
+            self.b.sync_wb(R, o.last_bg or "#ffffff"); self.board_btn.setStyleSheet("background:#3b82f6"); self.front()
+            if self.b.passing: self.pick(self.last if self.last != "pass" else "pen")
+            return
         if o.last_bgrect is not None: r = QRect(o.last_bgrect)  # 지난번 크기·위치 그대로
         else:
             W, H = o.width(), o.height(); w, h = int(W * 0.7), int(H * 0.7)
@@ -1648,6 +1728,10 @@ class ToolBar(BarBase):  # 연필 버튼으로 펼쳐지는 판서 도구 (Bandi
         o.bgrect = r; setbg(o.last_bg or "#ffffff")  # 지난번 보드 색 그대로
         if self.b.passing: self.pick(self.last if self.last != "pass" else "pen")  # 마우스 모드(클릭 통과)에서는 화이트보드를 끌거나 색을 바꿀 수 없으므로 그리기 모드로 전환
     def close_board(self):
+        self.b.wb_restore()  # 화이트보드 위에 쓴 글씨도 같이 지움
+        if self.b.wg is not None:
+            self.b.last_wg = QRect(self.b.wg); self.b.wg = None
+            for o in self.b.ovs: o.last_bg = o.bg or o.last_bg
         for o in self.b.ovs:
             if o.bg: o.last_bgrect = QRect(o.bgrect) if o.bgrect is not None else None; o.last_bg = o.bg
             o.bg = None; o.bgrect = None; o.bd = None; o.update()
@@ -2836,12 +2920,17 @@ class CaptureEditor(QWidget):  # 캡처한 그림 위에 화살표/글씨 등을
         if self.rz:
             k, g0, r0 = self.rz; d = e.globalPosition().toPoint() - g0; nr = QRect(r0); sg = QRect(0, 0, self.scr.geometry().width(), self.scr.geometry().height())
             if k == "move":
+                if getattr(self.pal, "sysmon", None) is None:  # 전체 모니터: 영역을 끌어 다른 모니터로 넘기면 그 모니터에서 다시 찍어 편집 화면을 옮김
+                    gp = e.globalPosition().toPoint(); ns = QApplication.screenAt(gp)
+                    if ns is not None and ns is not self.scr and not isinstance(self.scr, VScreen): self.move_to_screen(ns, gp, g0, r0); return
                 nr.translate(d); nr.moveLeft(max(0, min(nr.left(), sg.width() - nr.width()))); nr.moveTop(max(0, min(nr.top(), sg.height() - nr.height())))
             else:
                 if "l" in k: nr.setLeft(min(max(r0.left() + d.x(), 0), r0.right() - 30))
                 if "r" in k: nr.setRight(max(min(r0.right() + d.x(), sg.width() - 1), r0.left() + 30))
                 if "t" in k: nr.setTop(min(max(r0.top() + d.y(), 0), r0.bottom() - 30))
                 if "b" in k: nr.setBottom(max(min(r0.bottom() + d.y(), sg.height() - 1), r0.top() + 30))
+                sz = getattr(self.bar, "sz", None)  # [비율]로 비율을 고정했으면 끄는 대로 그 비율을 유지하며 커지고 작아짐
+                if sz is not None and sz.lock.isChecked(): nr = fit_ratio(r0, k, (d.x(), d.y()), sg, sz.ratio)
             self.set_region(nr); return
         if self.full is not None and not e.buttons() and not self.is_full():  # 핸들 위에선 크기조정 커서
             k = self.hit_handle(e.position())
@@ -2858,6 +2947,35 @@ class CaptureEditor(QWidget):  # 캡처한 그림 위에 화살표/글씨 등을
             if self.tool in ("pen", "marker"): self.cur[3].append(pos)
             else: self.cur[3][1:] = [pos]
             self.update()
+    def move_to_screen(self, ns, gp, g0, r0):  # 끌고 가던 영역을 마우스가 있는 다른 모니터로 옮겨 그 모니터에서 다시 캡처
+        og, ng = self.scr.geometry(), ns.geometry(); off = (g0 - og.topLeft()) - r0.topLeft()  # 잡은 자리가 영역 안 어디인지
+        w, h = min(r0.width(), ng.width() - 1), min(r0.height(), ng.height() - 1)
+        x = max(0, min(gp.x() - ng.x() - off.x(), ng.width() - w)); y = max(0, min(gp.y() - ng.y() - off.y(), ng.height() - h))
+        nr = QRect(x, y, w, h); m, d = self.pal.mon_of(ns)
+        reg = {"left": m["left"] + int(nr.x() * d), "top": m["top"] + int(nr.y() * d), "width": int(nr.width() * d) // 2 * 2, "height": int(nr.height() * d) // 2 * 2}
+        self.rz = None; pal = self.pal
+        def go():
+            pal.do_capture(reg, ns, nr)  # 지금 창은 새 편집 화면이 뜨면서 닫힘
+            try:
+                ed = getattr(pal, "editor", None)
+                if ed is not None and ed is not self: ed.start_follow(QCursor.pos(), nr)  # 끌던 동작을 새 화면이 이어서 따라감
+            except Exception: pass
+        QTimer.singleShot(0, go)
+
+    def start_follow(self, g0, r0):  # 마우스 버튼이 눌려 있는 동안 커서를 직접 읽어 영역을 따라가게 함 (창이 바뀌어도 끊기지 않게)
+        if not WIN: return
+        self.fg, self.fr = g0, QRect(r0)
+        if getattr(self, "ft", None) is None: self.ft = QTimer(self); self.ft.timeout.connect(self.follow_tick)
+        self.ft.start(10)
+    def follow_tick(self):
+        if not self.isVisible() or not (ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000):  # 버튼을 놓았으면 끝
+            self.ft.stop(); return
+        gp = QCursor.pos(); ns = QApplication.screenAt(gp)
+        if ns is not None and ns is not self.scr: self.ft.stop(); self.move_to_screen(ns, gp, self.fg, self.fr); return
+        sg = self.scr.geometry(); nr = QRect(self.fr); nr.translate(gp - self.fg)
+        nr.moveLeft(max(0, min(nr.left(), sg.width() - nr.width()))); nr.moveTop(max(0, min(nr.top(), sg.height() - nr.height())))
+        self.set_region(nr)
+
     def mouseReleaseEvent(self, e):
         self.lift()
         if self.rz: self.rz = None; self.update(); return
@@ -3066,6 +3184,43 @@ def fix_shape(pts):  # 손으로 그린 펜 획을 직선/화살표/사각형/�
     return None
 
 
+def add_ratio_button(bar, layout):  # 크기 입력줄의 [비율] 버튼: 16:9 / 9:16 / 1:1 중에 고르면 영역이 그 비율로 바뀌고 비율이 고정됨 (자유: 고정 풀기)
+    rb = QPushButton("비율"); rb.setFocusPolicy(Qt.NoFocus); rb.setToolTip("영역 비율 고르기 (16:9 / 9:16 / 1:1)"); rb.setStyleSheet("font-size:11px;min-width:34px")
+    def pick(rw, rh, label): bar.set_ratio(rw, rh); rb.setText(label)
+    def free(): bar.lock.setChecked(False); rb.setText("비율")
+    def manual():  # 가로 칸·세로 칸에 직접 써서 지정: 둘 다 100 이상이면 그 크기(해상도)로 맞추고, 작으면 비율로 씀
+        import math
+        from PySide6.QtWidgets import QDialog, QLineEdit, QFormLayout, QDialogButtonBox
+        from PySide6.QtGui import QDoubleValidator
+        d = QDialog(); d.setWindowFlags(d.windowFlags() | Qt.WindowStaysOnTopHint); d.setWindowTitle("비율 직접 입력")
+        lay = QFormLayout(d)
+        info = QLabel("가로·세로를 쓰세요\n작은 값(예: 4 / 3)은 비율, 100 이상(예: 1920 / 1080)은 그 크기로 맞춰요")
+        lay.addRow(info)
+        ew, eh = QLineEdit(), QLineEdit()
+        for e in (ew, eh): e.setValidator(QDoubleValidator(0.1, 20000, 2)); e.setAlignment(Qt.AlignCenter)
+        ew.setPlaceholderText("예: 1920"); eh.setPlaceholderText("예: 1080")
+        lay.addRow("가로", ew); lay.addRow("세로", eh)
+        bb = QDialogButtonBox(); ok = bb.addButton("적용", QDialogButtonBox.AcceptRole); bb.addButton("취소", QDialogButtonBox.RejectRole); lay.addRow(bb)
+        def go():
+            try: a, b = float(ew.text().replace(",", ".")), float(eh.text().replace(",", "."))
+            except ValueError: info.setText("가로와 세로를 모두 숫자로 쓰세요"); return
+            if b <= 0 or not (0.1 <= a / b <= 10): info.setText("알 수 없는 값입니다. 다시 쓰세요 (비율 0.1~10)"); return
+            d.accept()
+        ok.clicked.connect(go); bb.rejected.connect(d.reject); ew.returnPressed.connect(lambda: eh.setFocus()); eh.returnPressed.connect(go)
+        ew.setFocus()
+        if not d.exec(): return
+        a, b = float(ew.text().replace(",", ".")), float(eh.text().replace(",", "."))
+        if a >= 100 and b >= 100:  # 해상도: 그 크기로 맞추고 그 비율로 고정
+            a, b = int(a), int(b); bar.lock.setChecked(False); bar.ew.setText(str(a)); bar.eh.setText(str(b)); bar.dirty = True; bar.apply()
+            g = math.gcd(a, b); rw, rh = a // g, b // g
+            bar.lock.setChecked(True); bar.ratio = a / b; rb.setText(f"{rw}:{rh}" if rw <= 50 and rh <= 50 else "%.2f" % (a / b)); return
+        bar.set_ratio(a / b, 1.0); rb.setText(f"{a:g}:{b:g}")
+    rb.clicked.connect(lambda: menu_at(rb, [("16:9  가로 영상", lambda: pick(16, 9, "16:9"), None), ("9:16  세로 영상 (쇼츠)", lambda: pick(9, 16, "9:16"), None),
+                                           ("1:1  정사각형", lambda: pick(1, 1, "1:1"), None), ("직접 입력…", manual, None), ("자유 (비율 고정 풀기)", free, None)]))
+    bar.lock.toggled.connect(lambda on: None if on else rb.setText("비율"))
+    layout.addWidget(rb); bar.rb = rb
+
+
 class RecSize(BarBase):  # 녹화 영역 위쪽의 크기 입력줄: 가로 [잠금] 세로 [전체]  (녹화 전에만 보임, 녹화에는 안 찍힘)
     def __init__(self, pal, frame):
         super().__init__(); self.pal, self.frame = pal, frame
@@ -3083,7 +3238,19 @@ class RecSize(BarBase):  # 녹화 영역 위쪽의 크기 입력줄: 가로 [잠
         self.lock.toggled.connect(lambda on: self.lock.setText("🔒" if on else "🔓"))
         self.fs = QPushButton("⛶"); self.fs.setFocusPolicy(Qt.NoFocus); glyph_icon(self.fs, "⛶"); self.fs.clicked.connect(self.full)
         for w in (self.ew, self.lock, self.eh, self.fs): h.addWidget(w)
-        self.ratio = 1.0
+        add_ratio_button(self, h); self.ratio = 1.0
+    def set_ratio(self, rw, rh):  # 지금 영역의 가로를 기준으로 고른 비율로 바꿈 (왼쪽 위 고정, 화면 밖으로는 안 나가게 줄임)
+        f = self.frame
+        if f.locked or not f.isVisible(): return
+        r = f.rect_now(); g = self.dpr()[1]
+        if f.free_move:
+            for q in QApplication.screens(): g = g.united(q.geometry())
+        w = r.width(); h = round(w * rh / rw)
+        if r.y() + h > g.y() + g.height(): h = g.y() + g.height() - r.y(); w = round(h * rw / rh)
+        if r.x() + w > g.x() + g.width(): w = g.x() + g.width() - r.x(); h = round(w * rh / rw)
+        nr = QRect(r.x(), r.y(), max(40, w), max(40, h)); f.set_rect(nr)
+        if f.changed: f.changed(nr)
+        self.lock.setChecked(True); self.ratio = rw / rh; self.sync()
     def dpr(self):
         scr = QApplication.screenAt(self.frame.rect_now().center()) or QApplication.primaryScreen(); return scr, scr.geometry(), scr.devicePixelRatio()
     def touch(self, _=None): self.dirty = True
@@ -3158,7 +3325,15 @@ class SizeBar(BarBase):  # 캡처 영역 위쪽의 크기 입력줄: 가로 [잠
         self.lock.toggled.connect(lambda on: self.lock.setText("🔒" if on else "🔓"))
         self.fs = QPushButton("⛶"); self.fs.setFocusPolicy(Qt.NoFocus); glyph_icon(self.fs, "⛶"); self.fs.setToolTip("영역을 모니터 전체로 (전체일 때 다시 누르면 이전 크기)"); self.fs.clicked.connect(ed.select_all)
         for w in (self.ew, self.lock, self.eh, self.fs): h.addWidget(w)
-        self.ratio = 1.0
+        add_ratio_button(self, h); self.ratio = 1.0
+    def set_ratio(self, rw, rh):  # 지금 영역의 가로를 기준으로 고른 비율로 바꿈 (왼쪽 위 고정, 화면 밖으로는 안 나가게 줄임)
+        ed = self.ed
+        if ed.full is None: return
+        g = ed.scr.geometry(); r = QRect(ed.r); w = r.width(); h = round(w * rh / rw)
+        if r.y() + h > g.height(): h = g.height() - r.y(); w = round(h * rw / rh)
+        if r.x() + w > g.width(): w = g.width() - r.x(); h = round(w * rh / rw)
+        r.setWidth(max(30, w)); r.setHeight(max(30, h)); ed.set_region(r)
+        self.lock.setChecked(True); self.ratio = rw / rh; self.sync()
     dirty = False
     def touch(self, _=None): self.dirty = True
     def sync(self):  # 현재 영역의 실제 픽셀 크기를 표시 (입력 중이면 건드리지 않음)
@@ -3593,7 +3768,7 @@ class Palette(QWidget):
         self.sysmon = idx
         if persist:
             self.cfg.setValue("sysmon", -1 if idx is None else idx); self._pre_dock = "none"  # 직접 지정하면 붙이기 전 기억은 버림
-        self.board.sys_scope = idx
+        self.board.sys_scope = idx; self.frame.free_move = idx is None  # 전체 모니터면 캡처·녹화 영역도 모니터 사이로 옮길 수 있음
         if self.board.ovs: self.board.apply_scope()
         self.tools.scope_btn.setEnabled(idx is None)
         self.tools.scope_btn.setText("전체" if idx is None else f"{idx + 1}번")
@@ -3746,7 +3921,15 @@ class Palette(QWidget):
         if d:
             self.out = d; self.cfg.setValue("out", d); self.folder.setText(d)
 
+    def virtual_screen(self):  # 모든 모니터를 합친 가상 화면
+        allscr = QApplication.screens(); V = allscr[0].geometry()
+        for q in allscr[1:]: V = V.united(q.geometry())
+        L, T = min(m["left"] for m in self.mons), min(m["top"] for m in self.mons)
+        R, B = max(m["left"] + m["width"] for m in self.mons), max(m["top"] + m["height"] for m in self.mons)
+        return VScreen(V, {"left": L, "top": T, "width": R - L, "height": B - T})
+
     def mon_of(self, screen):  # QScreen -> mss 모니터(실제 픽셀 좌표)
+        if isinstance(screen, VScreen): return screen._m, screen.devicePixelRatio()
         g, d = screen.geometry(), screen.devicePixelRatio()
         best = min(self.mons, key=lambda m: abs(m["width"] - g.width() * d) + abs(m["height"] - g.height() * d)
                    + abs(m["left"] - g.x() * d) * 0.001 + abs(m["top"] - g.y() * d) * 0.001)
@@ -3763,7 +3946,12 @@ class Palette(QWidget):
         for w in self.shown: w.hide()
         scr = QApplication.screens()
         if self.sysmon is not None and not getattr(self, "_all_once", False): scr = [scr[self.sysmon]]  # 작동 모니터에만 (트레이에서 시작한 캡처·녹화는 항상 전체 모니터)
-        self.sels = [Selector(s) for s in scr]
+        allscr = QApplication.screens()
+        if len(allscr) > 1 and (self.sysmon is None or getattr(self, "_all_once", False)):  # 전체 모니터(캡처·녹화 모두): 모니터 여러 개에 걸쳐 한 번에 영역을 잡을 수 있게 전체를 덮는 선택 화면 하나
+            V = allscr[0].geometry()
+            for q in allscr[1:]: V = V.united(q.geometry())
+            self._virt = V; self.sels = [Selector(allscr[0], geo=V)]
+        else: self.sels = [Selector(s) for s in scr]
         for sel in self.sels:
             sel.picked.connect(self.picked); sel.finder = self.win_at; sel.show()
         self.sels[0].activateWindow()
@@ -3778,9 +3966,14 @@ class Palette(QWidget):
         if not r:
             if self.region: self.frame.show()
             return
-        m, d = self.mon_of(screen); g = screen.geometry()
-        reg = {"left": m["left"] + int(r.x() * d), "top": m["top"] + int(r.y() * d),
-               "width": int(r.width() * d) // 2 * 2, "height": int(r.height() * d) // 2 * 2}
+        if screen is None:  # 여러 모니터에 걸친 영역: 가상 화면 좌표 -> 모니터마다 실제 픽셀로 바꿔 한 덩어리로
+            G = r.translated(self._virt.topLeft()); reg = self.phys_rect(G); self.frame.free_move = True
+            g = self._virt; screen = self.virtual_screen()  # 캡처 편집 화면도 이 가상 화면 위에서 열림
+        else:
+            m, d = self.mon_of(screen); g = screen.geometry()
+            reg = {"left": m["left"] + int(r.x() * d), "top": m["top"] + int(r.y() * d),
+                   "width": int(r.width() * d) // 2 * 2, "height": int(r.height() * d) // 2 * 2}
+            G = QRect(g.x() + r.x(), g.y() + r.y(), r.width(), r.height())
         if cap:  # 드래그가 끝나면 바로 캡처 -> 편집 화면(아래 편집 막대)이 뜨고 거기서 영역도 조정
             if self.region: self.frame.show()
             if self.adelay.isChecked():  # 3-2-1 후에 찍음 (그 사이에 메뉴를 열어 둘 수 있음)
@@ -3790,18 +3983,29 @@ class Palette(QWidget):
             return
         self.region = reg
         self.info.setText(f"영역: {reg['width']}x{reg['height']}  ({reg['left']},{reg['top']})")
-        self.frame.set_rect(QRect(g.x() + r.x(), g.y() + r.y(), r.width(), r.height())); self.frame.lock(False); self.frame.changed = self.on_region
+        self.frame.set_rect(G); self.frame.lock(False); self.frame.changed = self.on_region
+        self.rsize.lock.setChecked(False)  # 새로 영역을 잡으면 비율은 항상 자유로 시작 (고른 비율을 기억하지 않음)
         self.frame.show(); self.raise_()  # 영역 테두리는 NoCapture 가 항상 캡처에서 제외
         self.recbar.state(False); self.recbar.place()  # 영역을 정하면 영역 아래에 도구 + 녹화 버튼 막대가 뜸
         if getattr(self, "_board_was_open", False): self.board.open(); self.tools.front()  # 이미 열려 있던 판서는 도구·그린 것 그대로 유지
         else: self.board.open(); self.tools.pick("pass"); self.recbar.pick("pass")
 
     def on_region(self, rect):  # 테두리를 끌어 영역을 바꿨을 때 녹화 영역을 갱신
-        screen = QApplication.screenAt(rect.center()) or QApplication.primaryScreen(); g = screen.geometry()
-        m, d = self.mon_of(screen); r = rect.translated(-g.topLeft())
-        self.region = {"left": m["left"] + int(r.x() * d), "top": m["top"] + int(r.y() * d),
-                       "width": int(r.width() * d) // 2 * 2, "height": int(r.height() * d) // 2 * 2}
+        self.region = self.phys_rect(rect)
         self.info.setText(f"영역: {self.region['width']}x{self.region['height']}"); self.recbar.place()
+
+    def phys_rect(self, G):  # 화면 좌표(논리) 영역 -> 녹화용 실제 픽셀 영역. 여러 모니터에 걸치면 모니터마다 나눠 계산해 합침
+        L = T = 10 ** 9; R = B = -10 ** 9
+        for sc in QApplication.screens():
+            g = sc.geometry(); i = G.intersected(g)
+            if i.width() <= 0 or i.height() <= 0: continue
+            m, d = self.mon_of(sc)
+            l, t = m["left"] + (i.x() - g.x()) * d, m["top"] + (i.y() - g.y()) * d
+            L, T, R, B = min(L, l), min(T, t), max(R, l + i.width() * d), max(B, t + i.height() * d)
+        if L > R:  # 어느 모니터와도 안 겹치면 가장 가까운 모니터 기준으로 (예전 방식)
+            sc = QApplication.screenAt(G.center()) or QApplication.primaryScreen(); g = sc.geometry(); m, d = self.mon_of(sc); r = G.translated(-g.topLeft())
+            return {"left": m["left"] + int(r.x() * d), "top": m["top"] + int(r.y() * d), "width": int(r.width() * d) // 2 * 2, "height": int(r.height() * d) // 2 * 2}
+        return {"left": int(L), "top": int(T), "width": int(R - L) // 2 * 2, "height": int(B - T) // 2 * 2}
 
     def cancel_region(self):  # 영역 취소: 테두리·막대·판서 모두 닫음
         self.region = None; self.frame.hide(); self.recbar.hide_all(); self.info.setText("영역 취소됨")
