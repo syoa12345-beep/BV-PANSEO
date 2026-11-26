@@ -73,7 +73,7 @@ echo [3/4] Installing required packages (first time only, 1-3 min)...
 if errorlevel 1 (
   echo.
   echo Package install failed. Check your internet connection and run again.
-  echo If it keeps failing, take a screenshot of this window and send it. (Python used: %PY%)
+  echo If it keeps failing, take a screenshot of this window and send it. Python used: %PY%
   pause & exit /b 1
 )
 %PY% -m pip install pyaudiowpatch imageio-ffmpeg
