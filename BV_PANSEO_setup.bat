@@ -55,7 +55,8 @@ echo Using Python:
 :: ---- 2) Create program folder and files ----
 echo [2/4] Installing BV_PANSEO to %D% ...
 echo Closing the running BV_PANSEO (if any) ...
-powershell -NoProfile -Command "$k='BV_PAN'+'SEO.pyw'; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Name -match '^pythonw?\.exe$' -and $_.CommandLine -like ('*'+$k+'*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>nul
+powershell -NoProfile -Command "$k='BV_PAN'+'SEO'; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Name -notmatch '^(powershell|pwsh|cmd|conhost)\.exe$' -and $_.CommandLine -like ('*'+$k+'*.pyw*') -and $_.CommandLine -notlike '*GITHUB*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>nul
+ping -n 3 127.0.0.1 >nul
 if not exist "%D%" mkdir "%D%"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "try{[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri '%BASE%/BV_PANSEO.pyw' -OutFile '%D%\BV_PANSEO.pyw.dl'; Move-Item -Force '%D%\BV_PANSEO.pyw.dl' '%D%\BV_PANSEO.pyw'}catch{exit 1}"
 if errorlevel 1 ( echo Download failed: BV_PANSEO.pyw - check internet connection and the GitHub address. & pause & exit /b 1 )
@@ -101,7 +102,8 @@ start "" "%PYWEXE%" "%D%\BV_PANSEO.pyw"
 exit /b 0
 
 :uninstall
-powershell -NoProfile -Command "$k='BV_PAN'+'SEO.pyw'; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Name -match '^pythonw?\.exe$' -and $_.CommandLine -like ('*'+$k+'*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>nul
+powershell -NoProfile -Command "$k='BV_PAN'+'SEO'; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Name -notmatch '^(powershell|pwsh|cmd|conhost)\.exe$' -and $_.CommandLine -like ('*'+$k+'*.pyw*') -and $_.CommandLine -notlike '*GITHUB*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>nul
+ping -n 3 127.0.0.1 >nul
 del /q "%SM%" >nul 2>nul
 for /f "delims=" %%i in ('powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"') do del /q "%%i\BV_PANSEO.lnk" >nul 2>nul
 reg delete "%REG%" /f >nul 2>nul

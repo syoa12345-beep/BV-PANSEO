@@ -16,7 +16,8 @@ choice /c YN /m "Remove BV_PANSEO now"
 if errorlevel 2 ( echo Cancelled. & pause & exit /b 0 )
 
 echo Closing BV_PANSEO ...
-powershell -NoProfile -Command "$k='BV_PAN'+'SEO.pyw'; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Name -match '^pythonw?\.exe$' -and $_.CommandLine -like ('*'+$k+'*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>nul
+powershell -NoProfile -Command "$k='BV_PAN'+'SEO'; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Name -notmatch '^(powershell|pwsh|cmd|conhost)\.exe$' -and $_.CommandLine -like ('*'+$k+'*.pyw*') -and $_.CommandLine -notlike '*GITHUB*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>nul
+ping -n 3 127.0.0.1 >nul
 
 echo Removing shortcuts ...
 del /q "%PROG%\BV_PANSEO.lnk" >nul 2>nul

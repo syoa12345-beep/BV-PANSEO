@@ -2472,13 +2472,15 @@ class TopBar(BarBase):  # 화면 위쪽에 뜨는 메인 막대 (Bandicam 스타
         if self.dock is None or (hide and self.hidden): return
         trace("bar fold hide=%s side=%s pos=%d,%d edge=%d" % (hide, self.dock[0], self.x(), self.y(), self.EDGE))
         self.hidden = hide; side, sc = self.dock; g = sc.geometry(); w, h, E = self.width(), self.height(), self.EDGE
+        if hide and w <= 60 and getattr(self, "_ok_size", None) is not None: w, h = self._ok_size.width(), self._ok_size.height()  # 막대가 줄어든 순간에 접혀도 온전한 크기로 계산
         if hide:
             if side == "l": self.move(g.left() - (w - E), self.y()); m = QRect(w - E, 0, E, h)
             elif side == "r": self.move(g.right() + 1 - E, self.y()); m = QRect(0, 0, E, h)
             elif side == "t": self.move(self.x(), g.top() - (h - E)); m = QRect(0, h - E, w, E)
             else: self.move(self.x(), g.bottom() + 1 - E); m = QRect(0, 0, w, E)
             self.setMask(QRegion(m))  # 눌리는 범위만 띠로 제한 (모양은 아래 cover가 부드럽게 그림)
-            self.hid_kids = [w for w in self.findChildren(QWidget, options=Qt.FindDirectChildrenOnly) if w is not self.cover and w.isVisible()]
+            self.hid_kids = [w for w in self.kids() if not w.isHidden()]  # isHidden: 막대 창이 잠깐 숨겨진 때에 접혀도 목록이 비지 않게
+            if len(self.hid_kids) <= 2 and len(getattr(self, '_ok_kids', [])) >= 4: self.hid_kids = list(self._ok_kids)  # 이미 어긋난 상태에서 접혀도 건강한 목록 사용
             self.layout().setEnabled(False)
             for w in self.hid_kids: w.hide()
             self.cover.horz = side in "tb"; self.cover.side = side; self.cover.setGeometry(m); self.cover.show(); self.cover.raise_()
@@ -2503,8 +2505,29 @@ class TopBar(BarBase):  # 화면 위쪽에 뜨는 메인 막대 (Bandicam 스타
                 self._att = n - 1; self.setWindowOpacity(0.3 if n % 2 else 1.0)
             self._att_t.timeout.connect(tick)
         self._att_t.start(160)
+    def kids(self): return [w for w in self.findChildren(QWidget, options=Qt.FindDirectChildrenOnly) if w is not self.cover]
+    def heal(self):  # 펼쳐져 있어야 하는데 버튼이 가려져 ↕ 마크만 남은 어긋난 상태를 건강했을 때의 모습으로 되돌림
+        try:
+            self.hid_kids = []; self.clearMask(); self.cover.hide()
+            for w in getattr(self, "_ok_kids", []): w.show()
+            self.layout().setEnabled(True); self.layout().activate(); self.adjustSize(); self.update_mark()
+            sc = self.dock[1]; g = sc.geometry(); side = self.dock[0]
+            if side == "l": self.move(g.left(), self.y())
+            elif side == "r": self.move(g.right() + 1 - self.width(), self.y())
+            elif side == "t": self.move(self.x(), g.top())
+            else: self.move(self.x(), g.bottom() + 1 - self.height())
+            trace("bar heal")
+        except Exception: pass
     def edge_tick(self):  # 숨은 막대에 마우스를 대면 펼치고, 벗어나면 다시 숨김
-        if self.dock is None or not self.isVisible() or not self.vert: return
+        if not self.isVisible() or not self.vert and self.dock is None: return
+        if not self.hidden and self.cover.isHidden():  # 펼친 상태: 건강한 모습(버튼 4개 이상 보임)을 기억해 두고, 버튼이 거의 다 사라진 어긋난 상태면 복구
+            vis = [w for w in self.kids() if not w.isHidden()]
+            if len(vis) >= 4 and self.width() > 60: self._ok_kids = vis; self._ok_size = self.size()
+            elif self.dock is not None and len(vis) <= 2 and len(getattr(self, "_ok_kids", [])) >= 4: self.heal(); return
+        if self.dock is None or not self.vert: return
+        if self.hidden and not self.gap.isHidden() and len(getattr(self, "_ok_kids", [])) >= 4:  # 숨은 띠인데 ↕ 마크만 튀어나온 어긋난 상태: 한 번 제대로 펼친 뒤 다시 숨김
+            self.hidden = False; self.heal(); self.fold(True); return
+        if not self.hidden and not self.cover.isHidden(): self.heal(); return  # 펼친 상태인데 띠가 남아 있으면 정리
         if QApplication.mouseButtons() & Qt.LeftButton: return
         pos = QCursor.pos(); side, sc = self.dock; sg = sc.geometry(); g = self.geometry(); E = self.EDGE + 2
         if self.hidden:
@@ -4332,7 +4355,11 @@ def make_tray(app, pal, bar):
         else:
             a = m.addAction(icon(ic), txt); a.triggered.connect(later(fn))  # 글자 이모지 대신 프로그램 막대와 같은 그린 아이콘
     tr.setContextMenu(m)
-    tr.activated.connect(lambda r: show_bar() if r in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick) else None)
+    def on_tray(r):
+        if r in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick): show_bar()
+        elif r == QSystemTrayIcon.Context:  # 오른쪽 클릭: 기본 메뉴가 안 뜨면 직접 띄움 (막대가 숨은 띠 상태여도 메뉴는 항상 열려야 함)
+            QTimer.singleShot(150, lambda: None if m.isVisible() else m.popup(QCursor.pos()))
+    tr.activated.connect(on_tray)
     tr.show(); return tr
 
 if __name__ == "__main__":
