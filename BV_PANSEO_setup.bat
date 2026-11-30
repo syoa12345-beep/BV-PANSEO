@@ -32,7 +32,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "try{[Net.ServicePointMan
 powershell -NoProfile -ExecutionPolicy Bypass -Command "try{[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri '%BASE%/BV_PANSEO_manual.pdf' -OutFile '%D%\BV_PANSEO_manual.pdf'}catch{}" >nul 2>nul
 if /i not "%~dp0"=="%D%\" copy /y "%~f0" "%D%\BV_PANSEO_setup.bat" >nul
 
-echo [3/3] Registering in Windows...
+echo [3/3] Registering in Windows... (a save-folder window will open, please choose a folder)
 set "PSC=$s=New-Object -ComObject WScript.Shell; $d=[Environment]::GetFolderPath('Desktop'); foreach($p in @($env:SM,(Join-Path $d 'BV_PANSEO.lnk'))){ $l=$s.CreateShortcut($p); $l.TargetPath=$env:D+'\BV_PANSEO.exe'; $l.WorkingDirectory=$env:D; $l.IconLocation=$env:D+'\BV_PANSEO.exe,0'; $l.Save() }"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "%PSC%"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$m=Join-Path $env:D 'BV_PANSEO_manual.pdf'; if(Test-Path $m){ $n='BV_PANSEO '+(-join [char[]](0xC0AC,0xC6A9,0xC124,0xBA85,0xC11C)); $s=New-Object -ComObject WScript.Shell; $l=$s.CreateShortcut((Join-Path (Split-Path $env:SM) ($n+'.lnk'))); $l.TargetPath=$m; $l.Save() }"
@@ -45,6 +45,9 @@ reg add "%REG%" /v InstallLocation /d "%D%" /f >nul
 reg add "%REG%" /v UninstallString /d "\"%D%\BV_PANSEO_setup.bat\" /uninstall" /f >nul
 reg add "%REG%" /v NoModify /t REG_DWORD /d 1 /f >nul
 reg add "%REG%" /v NoRepair /t REG_DWORD /d 1 /f >nul
+
+REM choose save folder (only the first time)
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Add-Type -AssemblyName System.Windows.Forms; $k='HKCU:\Software\panseo\rec'; $o=(Get-ItemProperty -Path $k -ErrorAction SilentlyContinue).out_set; if(-not $o){ $f=New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description=-join [char[]](0xB179,0xD654,0xB7,0xCEA1,0xCCD0,0xB7,0xD310,0xC11C,0x20,0xD30C,0xC77C,0xC744,0x20,0xC800,0xC7A5,0xD560,0x20,0xD3F4,0xB354,0xB97C,0x20,0xC120,0xD0DD,0xD558,0xC138,0xC694,0x20,0x28,0xC548,0xC5D0,0x20,0xCEA1,0xCCD0,0x2F,0xB179,0xD654,0x2F,0xD310,0xC11C,0x20,0xD3F4,0xB354,0xAC00,0x20,0xC790,0xB3D9,0xC73C,0xB85C,0x20,0xB9CC,0xB4E4,0xC5B4,0xC9D1,0xB2C8,0xB2E4,0x29); $f.ShowNewFolderButton=$true; $f.SelectedPath=[Environment]::GetFolderPath('MyVideos'); $t=New-Object System.Windows.Forms.Form; $t.TopMost=$true; $t.ShowInTaskbar=$false; $t.StartPosition='CenterScreen'; $t.Size=New-Object System.Drawing.Size(1,1); $t.Show(); if($f.ShowDialog($t) -eq 'OK'){ New-Item -Path $k -Force | Out-Null; Set-ItemProperty -Path $k -Name out -Value $f.SelectedPath; Set-ItemProperty -Path $k -Name out_set -Value 1 } }" >nul 2>nul
 
 start "" "%D%\BV_PANSEO.exe"
 exit /b 0
