@@ -1,32 +1,38 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BV_PANSEO 설치</title>
-<style>body{font-family:'Malgun Gothic',sans-serif;background:#f4f6f9;color:#1e293b;display:flex;justify-content:center;padding:40px 16px}
-.c{background:#fff;border:1px solid #d9dee8;border-radius:12px;padding:30px;max-width:540px;width:100%}
-h1{margin:0 0 6px;font-size:22px}p{color:#475569;line-height:1.6;margin:8px 0}
-.row{display:flex;align-items:center;gap:14px;border:1px solid #e2e8f0;border-radius:10px;padding:14px;margin:12px 0}
-.row .t{flex:1}.row b{display:block;font-size:15px}.row span{font-size:13px;color:#64748b}
-a.b{text-decoration:none;color:#fff;font-weight:bold;padding:10px 16px;border-radius:8px;white-space:nowrap;font-size:14px}
-a.i{background:#2563eb}a.i:hover{background:#1d4ed8}a.m{background:#059669}a.m:hover{background:#047857}a.d{background:#dc2626}a.d:hover{background:#b91c1c}
-.n{background:#f1f5f9;border-radius:8px;padding:12px 14px;font-size:13px;color:#334155;line-height:1.7;margin-top:16px}
-small{color:#64748b}code{display:block;background:#0f172a;color:#38bdf8;padding:10px;border-radius:8px;font-size:11px;word-break:break-all;margin-top:6px}</style></head>
-<body><div class="c">
-<h1>BV_PANSEO</h1>
-<p>판서 · 화면 녹화 · 캡처 프로그램 (Windows)</p>
-
-<div class="row"><div class="t"><b>① 설치 프로그램</b><span>파이썬 설치 없이 바로 설치됩니다</span></div>
-<a class="b i" href="BV_PANSEO_setup.bat" download="BV_PANSEO_setup.bat">⬇ 받기</a></div>
-
-<div class="row"><div class="t"><b>② 사용설명서</b><span>PDF 파일</span></div>
-<a class="b m" href="BV_PANSEO_manual.pdf" download="BV_PANSEO_manual.pdf">⬇ 받기</a></div>
-
-<div class="n"><b>새 기능</b><br>· 전체 모니터: 모니터 경계 없이 녹화·캡처·판서<br>· 비율 선택: 16:9 / 9:16 / 1:1 / 직접 입력 (캡처·녹화)<br>· 판서 화이트보드를 닫으면 글씨도 함께 지워짐<br>· 트레이에서 녹화해도 영역을 잡은 모니터에서 판서가 됨<br>· 설치할 때 실행 중인 프로그램이 자동으로 닫힘</div>
-
-<div class="n"><b>설치 방법</b><br>1. ①번 <b>받기</b>를 누릅니다.<br>2. 브라우저 다운로드 표시에서 받은 <b>BV_PANSEO_setup.bat</b>을 누릅니다. 경고가 나오면 <b>유지 / 실행</b>을 선택합니다.<br>3. 까만 창에서 설치가 자동으로 진행되고, 끝나면 프로그램이 실행됩니다.<br>4. "PC를 보호했습니다" 창이 뜨면 <b>추가 정보 → 실행</b>을 누릅니다.</div>
-
-<div class="n"><b>삭제 방법</b><br>Windows 설정 → 앱 → 설치된 앱 → BV_PANSEO → 제거<br><small>영상·캡처 파일은 지워지지 않습니다.</small></div>
-
-<p><small>PowerShell 한 줄 설치</small></p>
-<code>iwr https://raw.githubusercontent.com/syoa12345-beep/BV-PANSEO/main/BV_PANSEO_setup.bat -OutFile $env:TEMP\BV_PANSEO_setup.bat; &amp; $env:TEMP\BV_PANSEO_setup.bat</code>
-<p><small>Copyright 2026 BV_korea. All rights reserved.</small></p>
-</div></body></html>
+<link rel="icon" href="BV_PANSEO.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#080b12;--line:#253247;--text:#edf3fb;--muted:#94a3b8;--cyan:#7de3f4}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% -10%,#1b3150 0,transparent 38%),radial-gradient(ellipse at 0% 35%,#102334 0,transparent 35%),var(--bg);color:var(--text);font-family:'DM Sans','Noto Sans KR',"Malgun Gothic",system-ui,sans-serif;word-break:keep-all}
+.wrap{width:min(920px,calc(100% - 32px));margin:0 auto}
+.topbar{height:72px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12}
+.brand{font-weight:900;letter-spacing:.12em;font-size:17px;color:var(--text);text-decoration:none}.brand span{color:var(--cyan)}
+.topbar nav a{color:var(--muted);font-size:13px;text-decoration:none}
+.subhero{text-align:center;margin:24px 0 28px;padding:40px 20px 34px;border:1px solid var(--line);border-radius:28px;background:radial-gradient(circle at 50% 0%,#1d3a55 0%,#101a2a 45%,#0c111b 100%)}
+.subhero img{width:112px;height:112px;border-radius:26px;filter:drop-shadow(0 18px 30px #0008)}
+.kicker{margin-top:18px;color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:.2em}
+.subhero h1{margin:10px 0 12px;font-size:clamp(30px,7vw,52px);letter-spacing:-.02em;line-height:1.15}
+.subhero p{margin:0 auto;max-width:640px;color:var(--muted);line-height:1.9;font-size:15px}
+.panel{margin:0 0 20px;padding:28px 22px;border:1px solid var(--line);border-radius:22px;background:#101622cc;text-align:center}
+.panel h2{margin:0 0 18px;font-size:18px}
+a.btn,button.big,.panel a.b{display:flex;align-items:center;justify-content:center;width:100%;max-width:460px;min-height:68px;margin:0 auto 12px;padding:18px 16px;border:0;border-radius:99px;font-family:inherit;font-size:clamp(17px,4.6vw,20px);font-weight:800;line-height:1.35;text-align:center;text-decoration:none;color:#07101c;background:linear-gradient(90deg,#7de3f4,#779cff);cursor:pointer}
+a.btn.web,button.big{color:#fff;background:linear-gradient(90deg,#ff4d6d,#ff8a3d)}
+button.big.done{background:#2a8a55}
+.ghost{display:block;max-width:460px;margin:0 auto 10px;padding:13px;border-radius:99px;border:1px solid var(--line);color:#cfd6ea;text-decoration:none;font-size:14px}
+.features{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.features li{padding:16px;border:1px solid var(--line);border-radius:14px;background:#151e2c99;font-size:14px;line-height:1.6}
+.features li::before{content:"✦ ";color:var(--cyan)}
+.panel ol,.panel ul.lines{display:inline-block;text-align:left;margin:0;padding-left:22px;color:#cfd6ea;line-height:2;font-size:15px}
+.panel h3{margin:22px 0 8px;font-size:16px}
+.note,.panel small{display:block;margin-top:16px;color:#7f89a3;font-size:13px;line-height:1.8}
+code{display:block;margin-top:8px;padding:12px;border-radius:10px;background:#05080f;color:#7de3f4;font-size:11px;word-break:break-all;text-align:left}
+.warn{display:none;margin:0 0 18px;padding:14px;border-radius:14px;background:#3a1f2b;border:1px solid #ff4d6d;color:#ffd6de;font-size:15px;line-height:1.6;text-align:left}
+.warn .row{display:flex;gap:8px;margin-top:10px}.warn button{flex:1;padding:13px;border:0;border-radius:10px;font-weight:700;color:#fff;font-family:inherit}
+.foot{display:flex;justify-content:space-between;gap:12px;margin-top:36px;padding:24px 0 32px;border-top:1px solid #ffffff12;color:#68778c;font-size:12px}.foot a{color:inherit;text-decoration:none}
+</style></head>
+<body>
+<header class="wrap topbar"><a class="brand" href="https://syoa12345-beep.github.io/BV-KOREA-Website/">BV <span>KOREA</span></a><nav><a href="https://syoa12345-beep.github.io/BV-KOREA-Website/">전체 프로그램</a></nav></header><main class="wrap"><section class="subhero"><img src="BV_PANSEO.ico" alt="BV_PANSEO"><div class="kicker">SCREEN WRITING</div><h1>BV_PANSEO</h1><p>판서 · 화면 녹화 · 캡처 프로그램 (Windows)<br>파이썬 설치 없이 바로 설치됩니다.</p></section><section class="panel"><h2>다운로드</h2><a class="btn" href="BV_PANSEO_setup.bat" download="BV_PANSEO_setup.bat">⬇ 설치 프로그램 받기</a><a class="ghost" href="BV_PANSEO_manual.pdf" download="BV_PANSEO_manual.pdf">⬇ 사용설명서 받기 (PDF)</a></section><section class="panel"><h2>주요 기능</h2><ul class="features"><li>화면 위 판서와 화이트보드</li><li>화면 녹화와 캡처</li><li>전체 모니터 또는 특정 모니터 선택</li><li>녹화·캡처 비율 선택</li><li>옮길 수 있는 상단바 (가로·세로)</li><li>트레이 아이콘에서 바로 사용</li></ul></section><section class="panel"><h2>새 기능</h2><ul class="lines"><li>전체 모니터: 모니터 경계 없이 녹화·캡처·판서</li><li>비율 선택: 16:9 / 9:16 / 1:1 / 직접 입력 (캡처·녹화)</li><li>판서 화이트보드를 닫으면 글씨도 함께 지워짐</li><li>트레이에서 녹화해도 영역을 잡은 모니터에서 판서가 됨</li><li>설치할 때 실행 중인 프로그램이 자동으로 닫힘</li></ul></section><section class="panel"><h2>설치 방법</h2><ol><li><b>설치 프로그램 받기</b>를 누릅니다.</li><li>브라우저 다운로드 표시에서 받은 <b>BV_PANSEO_setup.bat</b>을 누릅니다. 경고가 나오면 <b>유지 / 실행</b>을 선택합니다.</li><li>까만 창에서 설치가 자동으로 진행되고, 끝나면 프로그램이 실행됩니다.</li><li>"PC를 보호했습니다" 창이 뜨면 <b>추가 정보 → 실행</b>을 누릅니다.</li></ol></section><section class="panel"><h2>업데이트 · 삭제</h2><ul class="lines"><li>업데이트: 설치 프로그램을 다시 받아 실행</li><li>삭제: Windows 설정 → 앱 → 설치된 앱 → BV_PANSEO → 제거</li></ul><small>영상·캡처 파일은 지워지지 않습니다.</small></section><section class="panel"><h2>PowerShell 한 줄 설치</h2><code>iwr https://raw.githubusercontent.com/syoa12345-beep/BV-PANSEO/main/BV_PANSEO_setup.bat -OutFile $env:TEMP\BV_PANSEO_setup.bat; &amp; $env:TEMP\BV_PANSEO_setup.bat</code></section></main><footer class="wrap foot"><span>© 2026 BV_korea. All rights reserved.</span><a href="https://syoa12345-beep.github.io/BV-KOREA-Website/">← 전체 프로그램</a></footer>
+</body></html>
