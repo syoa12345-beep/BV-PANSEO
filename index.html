@@ -53,6 +53,18 @@ code{display:block;margin-top:8px;padding:12px;border-radius:10px;background:#05
 .vids h3{max-width:none;margin-top:0;text-align:center}
 }
 .ytc{display:block;position:relative;max-width:300px;margin:0 auto;border-radius:14px;overflow:hidden;border:1px solid #253247}.ytc img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.ytc span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:38px;border-radius:10px;background:#e62117;color:#fff;font-size:18px;line-height:38px;text-align:center}
+/* PC: 두 칸 배치 */
+@media(min-width:1000px){
+.wrap{width:min(1600px,calc(100% - 48px))}
+main.wrap{column-count:2;column-gap:20px}
+main.wrap>*{break-inside:avoid}
+main.wrap>div,main.wrap>.subhero{column-span:all}
+main.wrap>.subhero{margin:8px 0 20px;padding:22px 20px}
+.subhero img{width:84px;height:84px}
+.subhero h1{font-size:38px;margin:4px 0}
+.panel{display:inline-block;width:100%;padding:22px 20px}
+.panel ol,.panel ul.lines{grid-template-columns:repeat(auto-fit,minmax(280px,1fr));column-gap:24px}
+}
 </style></head>
 <body>
 <header class="wrap topbar"><a class="brand" href="https://syoa12345-beep.github.io/BV-KOREA-Website/">BV <span>KOREA</span></a><nav><a href="https://syoa12345-beep.github.io/BV-KOREA-Website/">전체 프로그램</a></nav></header><main class="wrap"><div style="text-align:left;margin:10px 0"><a href="https://syoa12345-beep.github.io/BV-KOREA-Website/" style="display:inline-block;padding:8px 16px;border-radius:999px;background:#2563eb;color:#fff;font-size:14px;font-weight:800;text-decoration:none">← BV KOREA 첫 페이지</a></div><section class="subhero"><img src="BV_PANSEO.ico" alt="BV_PANSEO"><div class="kicker">SCREEN WRITING</div><h1>BV_PANSEO</h1><p>판서 · 화면 녹화 · 캡처 프로그램 (Windows)<br>파이썬 설치 없이 바로 설치됩니다.</p></section><section class="panel"><h2>다운로드</h2><a class="btn" href="BV_PANSEO_setup.bat" download="BV_PANSEO_setup.bat">⬇ 설치 프로그램 받기</a><a class="ghost" href="BV_PANSEO_manual.pdf" download="BV_PANSEO_manual.pdf">⬇ 사용설명서 받기 (PDF)</a></section><section class="panel"><div class="vids"><div><h3>설치·사용 영상</h3><a class="ytc" href="https://www.youtube.com/watch?v=DtuwcS3c3mc" target="_blank" rel="noopener" onclick="var w=window.open(this.href,'bvvideo','width=960,height=620');if(w){w.opener=null;return false}" aria-label="BV_PANSEO 설치·사용 영상 새 창에서 재생"><img src="https://i.ytimg.com/vi/DtuwcS3c3mc/hqdefault.jpg" alt="BV_PANSEO 설치·사용 영상" loading="lazy"><span>▶</span></a></div><div><h3>업그레이드 영상</h3><a class="ytc" href="https://www.youtube.com/watch?v=iqAbbKzDybw" target="_blank" rel="noopener" onclick="var w=window.open(this.href,'bvvideo','width=960,height=620');if(w){w.opener=null;return false}" aria-label="BV_PANSEO 업그레이드 영상 새 창에서 재생"><img src="https://i.ytimg.com/vi/iqAbbKzDybw/hqdefault.jpg" alt="BV_PANSEO 업그레이드 영상" loading="lazy"><span>▶</span></a></div></div></section><section class="panel"><h2>주요 기능</h2><ul class="features">
