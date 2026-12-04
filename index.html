@@ -98,4 +98,14 @@ main.wrap>.subhero{margin:8px 0 20px;padding:22px 20px}
 <small>💡 액자 모드는 트레이 아이콘처럼 전체 디스플레이 고정 · 모든 디스플레이에서 판서·캡처·녹화 가능</small>
 </section>
 <section class="panel"><h2>설치 방법</h2><ol><li><b>설치 프로그램 받기</b>를 누릅니다.</li><li>브라우저 다운로드 표시에서 받은 <b>BV_PANSEO_setup.bat</b>을 누릅니다. 경고가 나오면 <b>유지 / 실행</b>을 선택합니다.</li><li>까만 창에서 설치가 자동으로 진행되고, 끝나면 프로그램이 실행됩니다.</li><li>"PC를 보호했습니다" 창이 뜨면 <b>추가 정보 → 실행</b>을 누릅니다.</li></ol></section><section class="panel"><h2>업데이트 · 삭제</h2><ul class="lines"><li><b>업데이트: 설정창 맨 아래 '업데이트 확인'을 누르고, 새 버전을 확인한 뒤 승인하면 자동으로 업데이트됩니다.</b><img src="BV_PANSEO_update.png" alt="설정창 맨 아래 업데이트 확인 위치" style="display:block;width:100%;max-width:300px;margin:10px auto;border-radius:12px"></li><li>설정창에 '업데이트 확인'이 없는 예전 버전은 설치 프로그램을 다시 받아 실행</li><li>삭제: Windows 설정 → 앱 → 설치된 앱 → BV_PANSEO → 제거</li></ul><small>영상·캡처 파일은 지워지지 않습니다.</small></section></main><footer class="wrap foot"><span>© 2026 BV_korea. All rights reserved.</span><a href="https://syoa12345-beep.github.io/BV-KOREA-Website/">← 전체 프로그램</a></footer>
+<script>
+/* BV KOREA 옆 주소 복사 버튼 */
+(function(){
+  const brand=document.querySelector('.topbar .brand');if(!brand)return;
+  const b=document.createElement('button');b.type='button';b.textContent='🔗 주소 복사';b.setAttribute('data-copy-url','');
+  b.style.cssText='margin:0 auto 0 12px;padding:6px 12px;border-radius:999px;border:1px solid #3a4a66;background:#172033;color:#edf3fb;font-size:12px;font-weight:700;letter-spacing:0;cursor:pointer;white-space:nowrap;vertical-align:middle';
+  b.onclick=async()=>{const u=location.href;try{await navigator.clipboard.writeText(u)}catch(e){const t=document.createElement('textarea');t.value=u;document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok){prompt('아래 주소를 길게 눌러 복사하세요',u);return}}b.textContent='✔ 복사됨';setTimeout(()=>b.textContent='🔗 주소 복사',1500)};
+  brand.insertAdjacentElement('afterend',b);
+})();
+</script>
 </body></html>
