@@ -104,7 +104,7 @@ main.wrap>.subhero{margin:8px 0 20px;padding:22px 20px}
   const brand=document.querySelector('.topbar .brand');if(!brand)return;
   const b=document.createElement('button');b.type='button';b.textContent='🔗 주소 복사';b.setAttribute('data-copy-url','');
   b.style.cssText='margin:0 auto 0 12px;padding:6px 12px;border-radius:999px;border:1px solid #3a4a66;background:#172033;color:#edf3fb;font-size:12px;font-weight:700;letter-spacing:0;cursor:pointer;white-space:nowrap;vertical-align:middle';
-  b.onclick=async()=>{const u=location.href;try{await navigator.clipboard.writeText(u)}catch(e){const t=document.createElement('textarea');t.value=u;document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok){prompt('아래 주소를 길게 눌러 복사하세요',u);return}}b.textContent='✔ 복사됨';setTimeout(()=>b.textContent='🔗 주소 복사',1500)};
+  b.onclick=async()=>{const u='https://syoa12345-beep.github.io/BV-KOREA-Website/';try{await navigator.clipboard.writeText(u)}catch(e){const t=document.createElement('textarea');t.value=u;document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok){prompt('아래 주소를 길게 눌러 복사하세요',u);return}}b.textContent='✔ 복사됨';setTimeout(()=>b.textContent='🔗 주소 복사',1500)};
   brand.insertAdjacentElement('afterend',b);
 })();
 </script>
