@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BV_PANSEO 설치</title>
+<title>BV_PANSEO 설치</title><meta property="og:type" content="website"><meta property="og:site_name" content="BV KOREA"><meta property="og:title" content="BV_PANSEO 설치 | BV KOREA"><meta property="og:description" content="화면 판서 · 녹화 · 캡처 프로그램"><meta property="og:image" content="https://syoa12345-beep.github.io/BV-KOREA-Website/assets/share/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="BV_PANSEO.ico">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
 <style>
@@ -106,6 +106,11 @@ main.wrap>.subhero{margin:8px 0 20px;padding:22px 20px}
   b.style.cssText='margin:0 auto 0 12px;padding:6px 12px;border-radius:999px;border:1px solid #3a4a66;background:#172033;color:#edf3fb;font-size:12px;font-weight:700;letter-spacing:0;cursor:pointer;white-space:nowrap;vertical-align:middle';
   b.onclick=async()=>{const u='https://syoa12345-beep.github.io/BV-KOREA-Website/';try{await navigator.clipboard.writeText(u)}catch(e){const t=document.createElement('textarea');t.value=u;document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok){prompt('아래 주소를 길게 눌러 복사하세요',u);return}}b.textContent='✔ 복사됨';setTimeout(()=>b.textContent='🔗 주소 복사',1500)};
   brand.insertAdjacentElement('afterend',b);
+  b.style.marginRight='0';
+  const r=document.createElement('button');r.type='button';r.textContent='QR';r.setAttribute('data-qr','');r.setAttribute('aria-label','홈페이지 QR 코드 보기');
+  r.style.cssText=b.style.cssText;r.style.marginLeft='6px';r.style.marginRight='auto';
+  r.onclick=()=>{const o=document.createElement('div');o.setAttribute('data-qr-box','');o.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;font-weight:800;text-align:center;cursor:pointer';o.innerHTML='<img src="https://syoa12345-beep.github.io/BV-KOREA-Website/assets/share/qr.png" alt="BV KOREA 홈페이지 QR 코드" style="width:min(320px,80vw);border-radius:14px;background:#fff"><div>휴대폰 카메라로 찍으면 BV KOREA 홈페이지가 열립니다</div><div style="font-size:13px;opacity:.7">화면을 누르면 닫힙니다</div>';o.onclick=()=>o.remove();document.body.appendChild(o)};
+  b.insertAdjacentElement('afterend',r);
 })();
 </script>
 </body></html>
