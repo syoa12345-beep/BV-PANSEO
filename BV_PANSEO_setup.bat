@@ -8,7 +8,7 @@ REM ============================================================
 chcp 65001 >nul
 setlocal
 title BV_PANSEO setup (exe)
-set "EXEURL=https://github.com/syoa12345-beep/BV-PANSEO/releases/latest/download/BV_PANSEO.exe"
+set "ZIPURL=https://github.com/syoa12345-beep/BV-PANSEO/releases/latest/download/BV_PANSEO_win.zip"
 set "BASE=https://raw.githubusercontent.com/syoa12345-beep/BV-PANSEO/main"
 set "D=%LocalAppData%\BV_PANSEO"
 set "SM=%AppData%\Microsoft\Windows\Start Menu\Programs\BV_PANSEO.lnk"
@@ -24,10 +24,31 @@ taskkill /f /im BV_PANSEO.exe >nul 2>nul
 ping -n 3 127.0.0.1 >nul
 if not exist "%D%" mkdir "%D%"
 
-echo [2/3] Downloading (the exe is large, please wait) ...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try{[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri '%EXEURL%' -OutFile '%D%\BV_PANSEO.exe.dl'; Move-Item -Force '%D%\BV_PANSEO.exe.dl' '%D%\BV_PANSEO.exe'}catch{ Write-Host $_.Exception.Message; exit 1 }"
-if errorlevel 1 ( echo Download failed: BV_PANSEO.exe - check internet connection and the GitHub release. & pause & exit /b 1 )
-if not exist "%D%\BV_PANSEO.exe" ( echo Failed to create BV_PANSEO.exe & pause & exit /b 1 )
+echo [2/3] Downloading (please wait) ...
+set "ZIP=%D%\_dl.zip"
+del /q "%ZIP%" >nul 2>nul
+if /i "%~dp0"=="%D%\" goto :download
+if not exist "%~dp0BV_PANSEO_win.zip" goto :download
+echo Using BV_PANSEO_win.zip next to this file.
+copy /y "%~dp0BV_PANSEO_win.zip" "%ZIP%" >nul
+goto :unpack
+:download
+curl.exe -L --fail --retry 3 --retry-delay 2 -o "%ZIP%" "%ZIPURL%"
+if errorlevel 1 ( echo Download failed - check internet connection and the GitHub release. & pause & exit /b 1 )
+:unpack
+echo Unpacking ...
+if exist "%D%\_new" rmdir /s /q "%D%\_new"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try{$ProgressPreference='SilentlyContinue'; Expand-Archive -LiteralPath $env:ZIP -DestinationPath ($env:D+'\_new') -Force}catch{ Write-Host $_.Exception.Message; exit 1 }"
+if errorlevel 1 ( echo Unpack failed. & pause & exit /b 1 )
+if not exist "%D%\_new\BV_PANSEO.exe" ( echo The zip file is not correct. & pause & exit /b 1 )
+if not exist "%D%\_new\_internal" ( echo The zip file is not correct. & pause & exit /b 1 )
+if exist "%D%\_internal" rmdir /s /q "%D%\_internal"
+if exist "%D%\_internal" ( echo Could not replace the old files. Close BV_PANSEO and run again. & pause & exit /b 1 )
+move /y "%D%\_new\_internal" "%D%\_internal" >nul
+move /y "%D%\_new\BV_PANSEO.exe" "%D%\BV_PANSEO.exe" >nul
+if errorlevel 1 ( echo Could not replace BV_PANSEO.exe & pause & exit /b 1 )
+rmdir /s /q "%D%\_new"
+del /q "%ZIP%" >nul 2>nul
 powershell -NoProfile -ExecutionPolicy Bypass -Command "try{[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri '%BASE%/BV_PANSEO.ico' -OutFile '%D%\BV_PANSEO.ico'}catch{}" >nul 2>nul
 powershell -NoProfile -ExecutionPolicy Bypass -Command "try{[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri '%BASE%/BV_PANSEO_manual.pdf' -OutFile '%D%\BV_PANSEO_manual.pdf'}catch{}" >nul 2>nul
 if /i not "%~dp0"=="%D%\" copy /y "%~f0" "%D%\BV_PANSEO_setup.bat" >nul
